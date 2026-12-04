@@ -186,7 +186,20 @@ class ReportController extends Controller
         $query = $this->hardCopyCertificateQuery($request, $canViewAllCenters, $user);
         $availableDateRange = $this->hardCopyDateRange($request, $canViewAllCenters, $user);
 
-        $allCertificates = (clone $query)->get();
+        // Summary needs counts and grouping data, not product rows, print logs,
+        // or the large SmartCA response stored on each certificate.
+        $allCertificates = (clone $query)
+            ->select([
+                'quality_certificates.id',
+                'quality_certificates.certificate_request_id',
+                'quality_certificates.signed_at',
+                'quality_certificates.hard_copy_single_page_count',
+                'quality_certificates.hard_copy_batch_page_count',
+            ])
+            ->withSum(['hardCopySupplements as completed_supplement_quantity' => fn ($q) => $q->where('status', 'COMPLETED')
+                ->whereHas('certificate', fn ($c) => $c->hardCopySupplementEligible())], 'quantity')
+            ->without(['details', 'printLogs', 'request.customer'])
+            ->get();
         $this->ensureHardCopyPageCounts($allCertificates);
 
         $summary = $this->hardCopySummary($allCertificates);
@@ -245,7 +258,6 @@ class ReportController extends Controller
             'request.distributionCenter',
             'request.customer',
             'request.salesUnit',
-            'details.product',
             'printLogs' => fn ($q) => $q->initialNormal()->with('user'),
         ])
             ->withSum(['hardCopySupplements as completed_supplement_quantity' => fn ($q) => $q->where('status', 'COMPLETED')
@@ -448,6 +460,7 @@ class ReportController extends Controller
                 'hard_copy_single_page_count' => $singlePageCount,
                 'hard_copy_batch_page_count' => $batchPageCount,
             ])->save();
+            $certificate->unsetRelation('details');
         }
     }
 
