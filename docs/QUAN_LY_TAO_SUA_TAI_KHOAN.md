@@ -21,3 +21,23 @@ Vào **Người dùng → Thêm người dùng** hoặc chọn sửa một tài 
 Không thêm bảng/cột hoặc dữ liệu danh mục cho thay đổi này. Không chạy `migrate:fresh`, `db:wipe`, seeder dữ liệu test hoặc nhập lại database.
 
 Sau khi cập nhật đầy đủ code, xóa cache ứng dụng theo quy trình triển khai hiện tại, rồi tạo lại route/view cache nếu server đang sử dụng. Các endpoint mới dùng quyền `user.create` / `user.update` đã có, không cần seed thêm quyền. Tải lại trang để nhận CSS/JS mới.
+
+## Quyền riêng đổi tên người ký tươi (07/12/2026)
+
+Quyền **Thay đổi tên người ký trên phiếu in ký tươi** (`setting.hard_copy_signer.update`) thuộc nhóm **Cấu hình hệ thống**, cấp được theo vai trò hoặc riêng tài khoản. Tài khoản Trung tâm/Đơn vị bán hàng vẫn không được truy cập cấu hình hệ thống.
+
+1. Admin vào **Người dùng → Sửa → Phân quyền riêng** của tài khoản nội bộ cần cấp.
+2. Chọn **Cho phép** tại quyền trên và lưu. Không cần cấp thêm `setting.view` hoặc `setting.update` nếu chỉ muốn đổi tên.
+3. Người được cấp mở **Cấu hình hệ thống**, nhập tên tại **Cấu hình phiếu in ký tươi** và bấm **Lưu tên người ký**.
+4. Tài khoản chỉ có quyền này không thấy email, SmartCA, thiết bị hay dữ liệu test. Người có quyền xem cấu hình nhưng không có quyền đổi tên chỉ xem được tên hiện tại.
+5. Mỗi lần đổi tên có lịch sử người thao tác, thời gian, tên cũ/mới. Tên mới được dùng khi tạo bản In đơn/In bộ tiếp theo, kể cả in lại phiếu cũ. PDF đã tải/in và PDF ký số không bị chỉnh sửa.
+
+Sau khi pull đầy đủ code lên VPS, bổ sung quyền bằng seeder nhỏ riêng (không cần migration cho tính năng này):
+
+```bash
+php artisan db:seed --class=HardCopySignerPermissionSeeder --force
+php artisan permission:cache-reset
+php artisan optimize:clear
+```
+
+Seeder chỉ tạo quyền mới và gán cho vai trò Admin, không đặt lại quyền của phòng ban/tài khoản, không sửa cấu hình hoặc dữ liệu phiếu. Nếu quy trình triển khai đang cache cấu hình/route/view, chạy lại `config:cache`, `route:cache`, `view:cache` sau bước xóa cache. Không chạy seeder dữ liệu test hoặc lệnh xóa/làm mới database.

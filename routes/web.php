@@ -500,12 +500,16 @@ Route::middleware(['auth'])->group(function () {
         ->name('reports.hard-copy.export');
 
     Route::get('system-settings', [SystemSettingController::class, 'index'])
-        ->middleware('permission:setting.view')
+        ->middleware('permission:setting.view|setting.hard_copy_signer.update')
         ->name('system-settings.index');
 
     Route::post('system-settings', [SystemSettingController::class, 'update'])
         ->middleware('permission:setting.update')
         ->name('system-settings.update');
+
+    Route::post('system-settings/hard-copy-signer', [SystemSettingController::class, 'updateHardCopySigner'])
+        ->middleware('permission:setting.hard_copy_signer.update')
+        ->name('system-settings.hard-copy-signer.update');
 
     Route::post('system-settings/test-data/seed', [SystemSettingController::class, 'seedTestData'])
         ->middleware('permission:setting.update')

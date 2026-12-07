@@ -131,6 +131,7 @@ class PermissionCatalog
 
             'setting.view' => 'Xem cấu hình hệ thống',
             'setting.update' => 'Sửa cấu hình hệ thống',
+            'setting.hard_copy_signer.update' => 'Thay đổi tên người ký trên phiếu in ký tươi',
 
             'user.view' => 'Xem người dùng',
             'user.create' => 'Thêm người dùng',

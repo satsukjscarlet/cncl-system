@@ -484,7 +484,7 @@ return [
             'text' => 'Cấu hình hệ thống',
             'url'  => 'system-settings',
             'icon' => 'fas fa-sliders-h',
-            'can'  => 'setting.view',
+            'can'  => ['setting.view', 'setting.hard_copy_signer.update'],
         ],
         [
             'text' => 'Người dùng',

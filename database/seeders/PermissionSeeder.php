@@ -95,6 +95,7 @@ class PermissionSeeder extends Seeder
 
             'setting.view',
             'setting.update',
+            'setting.hard_copy_signer.update',
 
             'user.view',
             'user.create',

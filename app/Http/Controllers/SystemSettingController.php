@@ -7,16 +7,22 @@ use App\Models\SystemSetting;
 use App\Services\TestDataManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 
 class SystemSettingController extends Controller
 {
     private const A4_WIDTH = 595;
+
     private const A4_HEIGHT = 842;
 
     public function index()
     {
+        $hardCopySettings = ['signer_name' => SystemSetting::getValue('hard_copy_signer_name', 'Vũ Thị Diệu Thúy')];
+        if (! auth()->user()->can('setting.view')) {
+            return view('system_settings.index', compact('hardCopySettings'));
+        }
         $autoSendEmail = SystemSetting::getValue('auto_send_email_after_sign', true);
         $mailSettings = [
             'cc_customer_email' => SystemSetting::getValue(
@@ -56,9 +62,6 @@ class SystemSettingController extends Controller
             'roles' => SystemSetting::getValue('login_device_control_roles', 'TrungTam'),
             'max_per_user' => SystemSetting::getValue('login_device_max_per_user', 3),
         ];
-        $hardCopySettings = [
-            'signer_name' => SystemSetting::getValue('hard_copy_signer_name', 'Vũ Thị Diệu Thúy'),
-        ];
         $loginDeviceRoleOptions = Role::orderBy('name')->pluck('name')->all();
         $selectedLoginDeviceRoles = $this->roleListToArray($loginDeviceSettings['roles']);
 
@@ -85,7 +88,7 @@ class SystemSettingController extends Controller
             'login_device_control_roles' => ['nullable', 'array'],
             'login_device_control_roles.*' => ['string', 'exists:roles,name'],
             'login_device_max_per_user' => ['required', 'integer', 'min:1', 'max:20'],
-            'hard_copy_signer_name' => ['required', 'string', 'max:100'],
+            'hard_copy_signer_name' => ['prohibited'],
             'smartca_signature_visible' => ['nullable', 'boolean'],
             'smartca_signature_show_check' => ['nullable', 'boolean'],
             'smartca_signature_render_mode' => ['required', 'integer', 'between:0,4'],
@@ -98,6 +101,7 @@ class SystemSettingController extends Controller
             'smartca_signature_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
             'remove_smartca_signature_image' => ['nullable', 'boolean'],
         ], [
+            'hard_copy_signer_name.prohibited' => 'Vui lòng dùng nút Lưu tên người ký riêng để thay đổi tên trên phiếu in ký tươi.',
             'smartca_signature_rectangle.regex' => 'Khung chữ ký phải có dạng x1,y1,x2,y2, ví dụ 315,150,565,220.',
             'smartca_signature_image.max' => 'Ảnh chữ ký tối đa 2MB.',
         ]);
@@ -111,7 +115,7 @@ class SystemSettingController extends Controller
         foreach ($emailLists as $field => $result) {
             if ($result['invalid']) {
                 return back()
-                    ->withErrors([$field => 'Email không hợp lệ: ' . implode(', ', $result['invalid'])])
+                    ->withErrors([$field => 'Email không hợp lệ: '.implode(', ', $result['invalid'])])
                     ->withInput();
             }
         }
@@ -130,9 +134,9 @@ class SystemSettingController extends Controller
 
         if (
             $visibleSignature
-            && !$showSignatureCheck
+            && ! $showSignatureCheck
             && (int) $data['smartca_signature_render_mode'] > 0
-            && !$request->hasFile('smartca_signature_image')
+            && ! $request->hasFile('smartca_signature_image')
             && (blank($currentImagePath) || $request->boolean('remove_smartca_signature_image'))
         ) {
             return back()
@@ -159,14 +163,12 @@ class SystemSettingController extends Controller
             'login_device_control_enabled' => SystemSetting::getValue('login_device_control_enabled', true),
             'login_device_control_roles' => SystemSetting::getValue('login_device_control_roles', 'TrungTam'),
             'login_device_max_per_user' => SystemSetting::getValue('login_device_max_per_user', 3),
-            'hard_copy_signer_name' => SystemSetting::getValue('hard_copy_signer_name', 'Vũ Thị Diệu Thúy'),
         ];
 
         $autoSendEmail = $request->boolean('auto_send_email_after_sign');
         $ccCustomerEmail = $request->boolean('certificate_mail_cc_customer_email');
         $loginDeviceControlEnabled = $request->boolean('login_device_control_enabled');
         $loginDeviceRoles = $this->normalizeRoleList($data['login_device_control_roles'] ?? ['TrungTam']);
-        $hardCopySignerName = trim($data['hard_copy_signer_name']);
         $imagePath = $currentImagePath;
 
         if ($request->boolean('remove_smartca_signature_image') && $imagePath) {
@@ -182,11 +184,11 @@ class SystemSettingController extends Controller
             $file = $request->file('smartca_signature_image');
             $imagePath = $file->storeAs(
                 'signature-templates',
-                'smartca-signature-' . now()->format('YmdHis') . '.' . $file->getClientOriginalExtension(),
+                'smartca-signature-'.now()->format('YmdHis').'.'.$file->getClientOriginalExtension(),
                 'public'
             );
 
-            if (!$imagePath || !Storage::disk('public')->exists($imagePath)) {
+            if (! $imagePath || ! Storage::disk('public')->exists($imagePath)) {
                 return back()
                     ->withErrors(['smartca_signature_image' => 'Không lưu được ảnh chữ ký. Vui lòng kiểm tra quyền ghi thư mục storage/app/public.'])
                     ->withInput();
@@ -202,7 +204,6 @@ class SystemSettingController extends Controller
             ['login_device_control_enabled', $loginDeviceControlEnabled ? '1' : '0', 'boolean', 'Bật kiểm soát thiết bị đăng nhập.'],
             ['login_device_control_roles', $loginDeviceRoles, 'string', 'Danh sách vai trò phải duyệt thiết bị trước khi đăng nhập.'],
             ['login_device_max_per_user', (int) $data['login_device_max_per_user'], 'integer', 'Số thiết bị đăng nhập tối đa được duyệt cho mỗi tài khoản.'],
-            ['hard_copy_signer_name', $hardCopySignerName, 'string', 'Tên hiển thị tại vùng ký Trưởng phòng thử nghiệm trên mẫu in đơn/in bộ.'],
             ['smartca_signature_visible', $visibleSignature ? '1' : '0', 'boolean', 'Hiển thị vùng chữ ký số trên PDF.'],
             ['smartca_signature_show_check', $showSignatureCheck ? '1' : '0', 'boolean', 'Hiển thị dấu tích xanh trong mẫu chữ ký số.'],
             ['smartca_signature_render_mode', $data['smartca_signature_render_mode'], 'integer', 'Kiểu hiển thị chữ ký số VNPT SmartCA.'],
@@ -233,7 +234,6 @@ class SystemSettingController extends Controller
                 'login_device_control_enabled' => $loginDeviceControlEnabled,
                 'login_device_control_roles' => $loginDeviceRoles,
                 'login_device_max_per_user' => (int) $data['login_device_max_per_user'],
-                'hard_copy_signer_name' => $hardCopySignerName,
                 'smartca_signature_visible' => $visibleSignature,
                 'smartca_signature_show_check' => $showSignatureCheck,
                 'smartca_signature_render_mode' => $data['smartca_signature_render_mode'],
@@ -252,6 +252,30 @@ class SystemSettingController extends Controller
             ->with('success', 'Cập nhật cấu hình hệ thống thành công.');
     }
 
+    public function updateHardCopySigner(Request $request)
+    {
+        $data = $request->validate([
+            'hard_copy_signer_name' => ['required', 'string', 'max:100', 'not_regex:/[\r\n\x00-\x1F\x7F]/u'],
+        ], [
+            'hard_copy_signer_name.required' => 'Vui lòng nhập tên hiển thị tại vùng ký Trưởng phòng thử nghiệm.',
+            'hard_copy_signer_name.max' => 'Tên người ký không được vượt quá 100 ký tự.',
+            'hard_copy_signer_name.not_regex' => 'Tên người ký phải nằm trên một dòng, không chứa ký tự điều khiển.',
+        ]);
+
+        DB::transaction(function () use ($data) {
+            $current = SystemSetting::where('key', 'hard_copy_signer_name')->lockForUpdate()->first();
+            $oldName = $current?->value ?? 'Vũ Thị Diệu Thúy';
+            $newName = trim($data['hard_copy_signer_name']);
+            $this->setSetting('hard_copy_signer_name', $newName, 'string', 'Tên hiển thị tại vùng ký Trưởng phòng thử nghiệm trên mẫu in đơn/in bộ.');
+            if ($oldName !== $newName) {
+                ActivityLogger::log('Cấu hình hệ thống', 'update', 'Thay đổi tên người ký trên phiếu in ký tươi',
+                    ['hard_copy_signer_name' => $oldName], ['hard_copy_signer_name' => $newName]);
+            }
+        });
+
+        return redirect()->route('system-settings.index')->with('success', 'Đã lưu tên người ký trên phiếu in ký tươi.');
+    }
+
     public function seedTestData(TestDataManager $testDataManager)
     {
         $this->authorizeAdminOnly();
@@ -268,7 +292,7 @@ class SystemSettingController extends Controller
 
         return redirect()
             ->route('system-settings.index')
-            ->with('success', 'Đã tạo lại dữ liệu test: ' . $result['requests'] . ' yêu cầu, ' . $result['certificates'] . ' phiếu, ' . $result['customers'] . ' khách hàng.');
+            ->with('success', 'Đã tạo lại dữ liệu test: '.$result['requests'].' yêu cầu, '.$result['certificates'].' phiếu, '.$result['customers'].' khách hàng.');
     }
 
     public function clearTestData(TestDataManager $testDataManager)
@@ -287,7 +311,7 @@ class SystemSettingController extends Controller
 
         return redirect()
             ->route('system-settings.index')
-            ->with('success', 'Đã xóa dữ liệu test: ' . $result['requests'] . ' yêu cầu, ' . $result['certificates'] . ' phiếu, ' . $result['customers'] . ' khách hàng.');
+            ->with('success', 'Đã xóa dữ liệu test: '.$result['requests'].' yêu cầu, '.$result['certificates'].' phiếu, '.$result['customers'].' khách hàng.');
     }
 
     private function validateSignatureRectangle(string $rectangle): ?string

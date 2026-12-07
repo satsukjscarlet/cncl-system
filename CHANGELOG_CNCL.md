@@ -1,3 +1,21 @@
+## 2026-12-07 - Phục hồi MySQL XAMPP local không khởi động
+
+Log MariaDB báo Aria recovery failed, không mở được mysql.plugin, Failed to initialize plugins và lệch LSN InnoDB; không có tiến trình khác chiếm cổng 3306. Sao lưu vật lý toàn bộ data trước khi xử lý, phục hồi trên bản sao cô lập, xuất SQL toàn bộ database nghiệp vụ và database hệ thống/tài khoản. Nạp bản xuất vào thư mục dữ liệu sạch riêng, kiểm tra rồi chuyển sang data của XAMPP. Không chạy migration/seeder/refresh dữ liệu Laravel, không đổi code nghiệp vụ trong lần xử lý này.
+
+56 bảng nghiệp vụ có số bản ghi và checksum nội dung khớp bản gốc; mysqlcheck toàn bộ bảng đạt. cncl_system giữ 1.759 yêu cầu, 1.731 phiếu, 24 tài khoản; giữ 4 tài khoản MySQL. Đã khởi động lại bằng cấu hình XAMPP bình thường ở cổng 3306, không bật force recovery hoặc skip-grant-tables. Laravel đọc được database qua migrate:status (chỉ xem trạng thái, không chạy migration).
+
+Bản sao và nhật ký phục hồi: `D:/xampp/mysql/recovery-20261207-1/`; thư mục dữ liệu cũ giữ tại `D:/xampp/mysql/data-before-recovery-20261207-1/`. Không đưa bản SQL chứa dữ liệu/mật khẩu vào git. File sửa/thêm trong repo: `CHANGELOG_CNCL.md`. File cấu hình tạo ngoài repo cho bản sao phục hồi: `recovery.ini`, `clean.ini`, `verify.ini`, `RECOVERY-NOTES.txt` trong thư mục phục hồi; chỉnh `my.ini` của data phục hồi về đường dẫn data và cổng 3306, không đổi `mysql/bin/my.ini` đang dùng của XAMPP.
+
+## 2026-12-07 - Phân quyền riêng tên người ký trên phiếu in ký tươi
+
+Thêm quyền `setting.hard_copy_signer.update` (Thay đổi tên người ký trên phiếu in ký tươi), gán được theo vai trò/tài khoản và tuân thủ chặn quyền riêng. Tách biểu mẫu, nút Lưu tên người ký và endpoint riêng. Người chỉ có quyền mới thấy menu Cấu hình hệ thống nhưng chỉ xem/sửa phần tên, không đọc các cấu hình email/SmartCA/thiết bị/dữ liệu test. Quyền setting.update không thay thế quyền mới và endpoint lưu chung không còn cập nhật tên. Người chỉ có setting.view xem cấu hình ở chế độ không sửa.
+
+Tên mới dùng chung In đơn/In bộ như trước, không sửa PDF ký số, không đổi bố cục PDF. Kiểm tra tên không rỗng, tối đa 100 ký tự, không có ký tự điều khiển/xuống dòng. Lưu và ghi lịch sử tên cũ/mới cùng người thao tác trong transaction; không tạo lịch sử thay đổi khi lưu lại tên y hệt. Seeder riêng HardCopySignerPermissionSeeder chỉ thêm quyền và cấp cho Admin, không đồng bộ lại quyền cũ hay sửa dữ liệu nghiệp vụ. Không migration/schema mới, không thao tác dữ liệu MySQL trong quá trình phát triển/kiểm thử.
+
+Kiểm thử liên quan đạt 39 tests / 790 assertions trên SQLite :memory:; Playwright đạt 6 tổ hợp desktop/mobile cho Admin, tài khoản chỉ đổi tên và tài khoản chỉ xem. Đã thử chặn endpoint ngoài quyền, ngăn thay tên qua endpoint chung, bảo toàn cấu hình khác, lịch sử, tên dùng trong hai dịch vụ PDF và seeder chạy lặp không thay quyền cũ. Chỉnh khả năng co giãn khối cấu hình trên màn hình nhỏ để không tràn ngang.
+
+File sửa/thêm: `app/Http/Controllers/SystemSettingController.php`, `app/Services/PermissionCatalog.php`, `config/adminlte.php`, `database/seeders/PermissionSeeder.php`, `database/seeders/HardCopySignerPermissionSeeder.php`, `resources/views/system_settings/index.blade.php`, `resources/views/system_settings/partials/hard_copy_signer.blade.php`, `routes/web.php`, `tests/Feature/HardCopySignerSettingsTest.php`, `scripts/check-workflow-ui.cjs`, `docs/QUAN_LY_TAO_SUA_TAI_KHOAN.md`, `CHANGELOG_CNCL.md`.
+
 ## 2026-11-13 - Tối ưu tạo và sửa tài khoản
 
 Chọn vai trò ở đầu biểu mẫu; chỉ hiển thị liên kết Trung tâm/đơn vị bán hàng phù hợp. Đơn vị bán hàng tìm qua AJAX, lọc theo Trung tâm, phân trang 20 mục và chặn phản hồi cũ khi đổi Trung tâm. Bổ sung kiểm tra tên đăng nhập, hiện/ẩn mật khẩu, nút Lưu và tạo tiếp, thông báo lỗi tổng hợp và nhãn tiếng Việt. Phạm vi báo cáo công việc thu gọn riêng; chỉ người có quyền đặt lại mật khẩu mới thấy khu vực đặt lại.

@@ -53,6 +53,25 @@ const pages = fs.readdirSync(snapshots).filter(name => name.endsWith('.html')).m
                 });
                 try {
                     await page.goto('http://cncl-ui.test/__review/' + name, { waitUntil: 'networkidle' });
+                    if (name.startsWith('settings-signer-')) {
+                        const signerForm = page.locator('form[action$="/system-settings/hard-copy-signer"]');
+                        if (name.endsWith('readonly')) {
+                            assert.equal(await signerForm.count(), 0);
+                            assert(await page.locator('input[name="smartca_signature_text"], textarea[name="smartca_signature_text"]').isDisabled());
+                        } else {
+                            assert.equal(await signerForm.count(), 1);
+                            assert.equal(await signerForm.locator('form').count(), 0, 'Nested form');
+                            const input = signerForm.locator('input[name="hard_copy_signer_name"]');
+                            assert(await input.isEnabled());
+                            await input.fill('Nguyễn Thị Lan');
+                            assert(await input.evaluate(el => el.checkValidity()));
+                            assert.equal(await signerForm.locator('input[name="smartca_signature_text"], textarea[name="smartca_signature_text"]').count(), 0);
+                        }
+                        if (name === 'settings-signer-only') {
+                            assert.equal(await page.locator('[name="login_device_max_per_user"]').count(), 0);
+                            assert.equal(await page.locator('[name="smartca_signature_text"]').count(), 0);
+                        }
+                    }
                     if (name.startsWith('user-editor-')) {
                         assert(await page.locator('.user-role-band').isVisible());
                         assert(await page.locator('input[name="smartca_user_id"]').isDisabled() === false || name.endsWith('create'));

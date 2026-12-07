@@ -5,6 +5,14 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/cncl-ui.css?v=20260611-3') }}">
     <style>
+        .system-settings-form fieldset,
+        .settings-grid > * { min-width: 0; }
+
+        .system-settings-form .card-header.d-flex,
+        .signature-preview-panel > .d-flex { flex-wrap: wrap; gap: 8px; }
+
+        .system-settings-form .custom-file-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
         .settings-grid {
             display: grid;
             grid-template-columns: minmax(0, .95fr) minmax(420px, 1.05fr);
@@ -162,7 +170,9 @@
 @section('content_header')
 <div>
     <h1 class="m-0">Cấu hình hệ thống</h1>
-    <small class="text-muted">Thiết lập email, dữ liệu test và mẫu chữ ký số VNPT SmartCA</small>
+    @can('setting.view')
+        <small class="text-muted">Thiết lập email, phiếu in ký tươi và mẫu chữ ký số VNPT SmartCA</small>
+    @endcan
 </div>
 @stop
 
@@ -181,6 +191,9 @@
     </div>
 @endif
 
+@include('system_settings.partials.hard_copy_signer')
+
+@can('setting.view')
 @php
     $imagePath = $signatureSettings['image_path'] ?? null;
     $imageUrl = $imagePath ? asset('storage/' . $imagePath) : null;
@@ -194,8 +207,9 @@
     $selectedDeviceRoles = is_array($selectedDeviceRoles) ? $selectedDeviceRoles : preg_split('/[\s,;]+/', (string) $selectedDeviceRoles, -1, PREG_SPLIT_NO_EMPTY);
 @endphp
 
-<form method="POST" action="{{ route('system-settings.update') }}" enctype="multipart/form-data">
+<form method="POST" action="{{ route('system-settings.update') }}" enctype="multipart/form-data" class="system-settings-form">
     @csrf
+    <fieldset @disabled(!auth()->user()->can('setting.update'))>
 
     <div class="card card-primary card-outline">
         <div class="card-header bg-white">
@@ -318,29 +332,6 @@
             <a href="{{ route('user-devices.index', ['status' => 'pending']) }}" class="btn btn-outline-primary btn-sm">
                 <i class="fas fa-user-check"></i> Mở danh sách thiết bị chờ duyệt
             </a>
-        </div>
-    </div>
-
-    <div class="card card-success card-outline">
-        <div class="card-header bg-white">
-            <h3 class="card-title"><i class="fas fa-print"></i> Cấu hình phiếu in ký tươi</h3>
-        </div>
-        <div class="card-body">
-            <div class="form-row">
-                <div class="form-group col-md-6">
-                    <label for="hard_copy_signer_name">Tên hiển thị tại vùng ký Trưởng phòng thử nghiệm</label>
-                    <input type="text"
-                           name="hard_copy_signer_name"
-                           id="hard_copy_signer_name"
-                           class="form-control @error('hard_copy_signer_name') is-invalid @enderror"
-                           maxlength="100"
-                           value="{{ old('hard_copy_signer_name', $hardCopySettings['signer_name'] ?? 'Vũ Thị Diệu Thúy') }}">
-                    @error('hard_copy_signer_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="field-hint mt-1">
-                        Tên này dùng cho cả hai mẫu <strong>In đơn</strong> và <strong>In bộ</strong>. Nếu để theo mặc định, hệ thống dùng “Vũ Thị Diệu Thúy”.
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -549,9 +540,10 @@
             </button>
         </div>
     </div>
+    </fieldset>
 </form>
 
-@if(auth()->user()?->hasRole('Admin'))
+@if(auth()->user()?->hasRole('Admin') && auth()->user()->can('setting.update'))
     <div class="card card-warning card-outline">
         <div class="card-header bg-white">
             <h3 class="card-title"><i class="fas fa-vial"></i> Dữ liệu test nghiệm thu</h3>
@@ -581,6 +573,7 @@
         </div>
     </div>
 @endif
+@endcan
 @stop
 
 @section('js')
@@ -589,6 +582,7 @@
         const A4_WIDTH = 595;
         const A4_HEIGHT = 842;
         const visible = document.getElementById('smartca_signature_visible');
+        if (!visible) return;
         const showCheck = document.getElementById('smartca_signature_show_check');
         const mode = document.getElementById('smartca_signature_render_mode');
         const text = document.getElementById('smartca_signature_text');
