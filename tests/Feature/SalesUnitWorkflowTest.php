@@ -166,7 +166,7 @@ class SalesUnitWorkflowTest extends TestCase
     public function test_admin_assigns_unit_and_profile_cannot_change_assignment(): void
     {
         $admin = User::where('username', 'admin')->firstOrFail();
-        $this->actingAs($admin)->post(route('users.store'), ['name' => 'Seller new', 'username' => 'seller_new', 'role' => 'DonViBanHang',
+        $this->actingAs($admin)->post(route('users.store'), ['name' => 'Seller new', 'username' => 'seller_new', 'role' => 'DonViBanHang', 'email' => 'seller@example.com',
             'sales_unit_id' => $this->seller->sales_unit_id, 'password' => 'Secure1234', 'password_confirmation' => 'Secure1234', 'is_active' => 1])->assertRedirect(route('users.index'));
         $user = User::where('username', 'seller_new')->firstOrFail();
         $this->assertSame($this->seller->sales_unit_id, $user->sales_unit_id);

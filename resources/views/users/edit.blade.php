@@ -4,6 +4,7 @@
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/cncl-ui.css?v=20260725-1') }}">
+    <link rel="stylesheet" href="{{ asset('css/user-editor.css?v=20261113') }}">
 @stop
 
 @section('content_header')
@@ -42,7 +43,7 @@
                 </h3>
             </div>
 
-            <form method="POST" action="{{ route('users.update', $user) }}" class="cncl-form">
+            <form method="POST" action="{{ route('users.update', $user) }}" class="cncl-form user-editor" data-loading-lock="1">
                 @method('PUT')
                 <div class="card-body">
                     @include('users._form')
@@ -52,14 +53,15 @@
     </div>
 
     <div class="col-md-4">
+        @can('user.reset_password')
         <div class="card card-danger card-outline">
             <div class="card-header">
                 <h3 class="card-title">
-                    <i class="fas fa-key"></i> Reset mật khẩu
+                    <i class="fas fa-key"></i> Đặt lại mật khẩu
                 </h3>
             </div>
 
-            <form method="POST" action="{{ route('users.reset-password', $user) }}">
+            <form method="POST" action="{{ route('users.reset-password', $user) }}" class="cncl-form user-password-reset" data-loading-lock="1">
                 @csrf
                 <div class="card-body">
                     <div class="form-group">
@@ -78,17 +80,18 @@
                     </div>
 
                     <div class="alert alert-warning">
-                        Sau khi reset, người dùng sẽ đăng nhập bằng mật khẩu mới và các phiên đăng nhập cũ sẽ bị thu hồi.
+                        Người dùng sẽ đăng nhập bằng mật khẩu mới. Các phiên đăng nhập cũ sẽ bị thu hồi.
                     </div>
                 </div>
 
                 <div class="card-footer">
-                    <button class="btn btn-danger" onclick="return confirm('Reset mật khẩu tài khoản này?')">
-                        <i class="fas fa-key"></i> Reset mật khẩu
+                    <button class="btn btn-danger" onclick="return confirm('Đặt lại mật khẩu tài khoản này và thu hồi các phiên đăng nhập cũ?')">
+                        <i class="fas fa-key"></i> Đặt lại mật khẩu
                     </button>
                 </div>
             </form>
         </div>
+        @endcan
 
         <div class="card card-secondary card-outline">
             <div class="card-header">
@@ -118,4 +121,8 @@
         </div>
     </div>
 </div>
+@stop
+
+@section('js')
+    <script src="{{ asset('js/user-editor.js?v=20261113') }}"></script>
 @stop

@@ -1,10 +1,19 @@
 @csrf
 
+@if($errors->any())
+    <div class="alert alert-danger" role="alert">
+        <strong>Chưa lưu được tài khoản.</strong>
+        <ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
+    </div>
+@endif
+
+<div class="user-editor-context" data-existing-external="{{ isset($user) && $user->isExternalAccount() ? '1' : '0' }}" data-existing-signer="{{ isset($user) && $user->can('certificate.sign') ? '1' : '0' }}" data-username-url="{{ route('users.check-username') }}" data-user-id="{{ $user->id ?? '' }}" data-unit-url="{{ route('users.sales-unit-options') }}"></div>
+
 <div class="row">
     <div class="col-md-6">
         <div class="form-group">
-            <label>Họ tên <span class="text-danger">*</span></label>
-            <input type="text" name="name"
+            <label for="account_name">Họ tên <span class="text-danger">*</span></label>
+            <input type="text" id="account_name" name="name" maxlength="255" autocomplete="name"
                 class="form-control @error('name') is-invalid @enderror"
                 value="{{ old('name', $user->name ?? '') }}" required>
             @error('name')
@@ -15,10 +24,11 @@
 
     <div class="col-md-6">
         <div class="form-group">
-            <label>Tên đăng nhập <span class="text-danger">*</span></label>
-            <input type="text" name="username"
+            <label for="account_username">Tên đăng nhập <span class="text-danger">*</span></label>
+            <input type="text" id="account_username" name="username" maxlength="100" autocomplete="off" spellcheck="false"
                 class="form-control @error('username') is-invalid @enderror"
                 value="{{ old('username', $user->username ?? '') }}" required>
+            <small class="user-username-feedback d-block" aria-live="polite"></small>
             @error('username')
                 <span class="invalid-feedback">{{ $message }}</span>
             @enderror
@@ -29,24 +39,26 @@
 <div class="row">
     <div class="col-md-6">
         <div class="form-group">
-            <label>Email</label>
-            <input type="email" name="email"
+            <label for="account_email">Email <span class="text-danger user-email-required" hidden>*</span></label>
+            <input type="email" id="account_email" name="email" maxlength="255" autocomplete="email"
                 class="form-control @error('email') is-invalid @enderror"
                 value="{{ old('email', $user->email ?? '') }}">
             @error('email')
                 <span class="invalid-feedback">{{ $message }}</span>
             @enderror
-            <small class="text-muted">Email có thể để trống hoặc dùng chung trong giai đoạn test.</small>
+            <small class="text-muted">Tài khoản Trung tâm / Đơn vị bán hàng cần email để gửi yêu cầu sang DVKH.</small>
         </div>
     </div>
 
     <div class="col-md-6">
         <div class="form-group">
-            <label>Vai trò <span class="text-danger">*</span></label>
-            <select name="role" class="form-control @error('role') is-invalid @enderror select2" required>
+            <label for="account_role">Vai trò <span class="text-danger">*</span></label>
+            <select id="account_role" name="role" class="form-control @error('role') is-invalid @enderror select2" required>
                 <option value="">-- Chọn vai trò --</option>
                 @foreach($roles as $role)
+                    @continue($role->name === 'DonViBanHang' && !auth()->user()->hasRole('Admin'))
                     <option value="{{ $role->name }}"
+                        data-can-sign="{{ $role->permissions->contains('name', 'certificate.sign') || in_array($role->name, ['Admin', 'TruongPTN'], true) ? '1' : '0' }}"
                         {{ old('role', isset($user) ? $user->roles->first()?->name : '') == $role->name ? 'selected' : '' }}>
                         {{ app(\App\Services\PermissionCatalog::class)->roleLabels()[$role->name] ?? $role->name }}
                     </option>
@@ -62,7 +74,7 @@
 <div class="row">
     <div class="col-md-6">
         <div class="form-group">
-            <label>SmartCA User ID</label>
+            <label>Định danh tài khoản VNPT SmartCA</label>
             <input type="text" name="smartca_user_id"
                 class="form-control @error('smartca_user_id') is-invalid @enderror"
                 value="{{ old('smartca_user_id', $user->smartca_user_id ?? '') }}"
@@ -80,8 +92,8 @@
 <div class="row">
     <div class="col-md-6">
         <div class="form-group">
-            <label>Trung tâm phân phối</label>
-            <select name="distribution_center_id" class="form-control @error('distribution_center_id') is-invalid @enderror select2">
+            <label for="account_center">Trung tâm phân phối</label>
+            <select id="account_center" name="distribution_center_id" class="form-control @error('distribution_center_id') is-invalid @enderror select2">
                 <option value="">-- Không gán trung tâm --</option>
                 @foreach($centers as $center)
                     <option value="{{ $center->id }}"
@@ -102,6 +114,7 @@
     <div class="col-md-6">
         <label>Trạng thái</label>
         <div class="custom-control custom-switch mt-2">
+            <input type="hidden" name="is_active" value="0">
             <input type="checkbox" name="is_active" value="1"
                 class="custom-control-input" id="is_active"
                 {{ old('is_active', $user->is_active ?? true) ? 'checked' : '' }}>
@@ -115,7 +128,7 @@
 @role('Admin')
     <div class="form-group">
         <label for="user_sales_unit_id">Đơn vị bán hàng (vai trò Đơn vị bán hàng)</label>
-        <select id="user_sales_unit_id" name="sales_unit_id" class="form-control select2">
+        <select id="user_sales_unit_id" name="sales_unit_id" class="form-control js-user-unit">
             <option value="">-- Chọn đơn vị bán hàng --</option>
             @foreach(($salesUnits ?? collect()) as $unit)
                 <option value="{{ $unit->id }}" @selected((string) old('sales_unit_id', $user->sales_unit_id ?? '') === (string) $unit->id)>{{ $unit->distributionCenter?->code }} - {{ $unit->code }} - {{ $unit->name }}</option>
@@ -123,8 +136,8 @@
         </select>
         @error('sales_unit_id')<span class="text-danger small">{{ $message }}</span>@enderror
     </div>
-    <hr>
-    <h3 class="h6 font-weight-bold">Phạm vi báo cáo công việc</h3>
+    <details class="user-work-settings" @if($errors->hasAny(['work_department', 'work_report_scope', 'work_report_departments'])) open @endif>
+    <summary class="font-weight-bold">Phạm vi báo cáo công việc</summary>
     <div class="row">
         <div class="col-md-6 form-group">
             <label for="work_department">Phòng ban trực thuộc</label>
@@ -146,7 +159,7 @@
             @error('work_report_scope')<span class="text-danger small">{{ $message }}</span>@enderror
         </div>
     </div>
-    <fieldset class="form-group">
+    <fieldset class="form-group user-report-departments">
         <legend class="h6 font-weight-bold">Phòng được quản lý báo cáo</legend>
         <input type="hidden" name="work_report_departments" value="">
         @foreach(\App\Services\WorkReportAccess::DEPARTMENTS as $value => $label)
@@ -158,6 +171,7 @@
         @error('work_report_departments')<div class="text-danger small">{{ $message }}</div>@enderror
     </fieldset>
     <p class="text-muted small">Chỉ Admin được sửa cấu hình này. Danh sách phòng quản lý chỉ áp dụng khi chọn “Các phòng được chỉ định”. Trung tâm vẫn bị chặn; Admin luôn xem toàn hệ thống. Vai trò khác chưa có phòng phải được gán phòng trước khi xem cá nhân.</p>
+    </details>
 @endrole
 
 @if(!isset($user))
@@ -167,8 +181,8 @@
         <div class="col-md-6">
             <div class="form-group">
                 <label>Mật khẩu <span class="text-danger">*</span></label>
-                <input type="password" name="password"
-                    class="form-control @error('password') is-invalid @enderror" required>
+            <input type="password" name="password"
+                    class="form-control @error('password') is-invalid @enderror" autocomplete="new-password" minlength="8" required>
                 @error('password')
                     <span class="invalid-feedback">{{ $message }}</span>
                 @enderror
@@ -179,7 +193,7 @@
         <div class="col-md-6">
             <div class="form-group">
                 <label>Nhập lại mật khẩu <span class="text-danger">*</span></label>
-                <input type="password" name="password_confirmation" class="form-control" required>
+                <input type="password" name="password_confirmation" class="form-control" autocomplete="new-password" minlength="8" required>
             </div>
         </div>
     </div>
@@ -192,7 +206,10 @@
         <i class="fas fa-arrow-left"></i> Quay lại
     </a>
 
-    <button class="btn btn-primary">
+    @if(!isset($user))
+        <button class="btn btn-outline-primary mr-2" name="save_action" value="create_another"><i class="fas fa-user-plus mr-1"></i> Lưu và tạo tiếp</button>
+    @endif
+    <button class="btn btn-primary" name="save_action" value="save">
         <i class="fas fa-save"></i> Lưu dữ liệu
     </button>
 </div>

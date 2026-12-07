@@ -34,6 +34,8 @@ const pages = fs.readdirSync(snapshots).filter(name => name.endsWith('.html')).m
                     }
                     const url = new URL(request.url());
                     if (url.hostname !== 'cncl-ui.test') return route.abort();
+                    if (url.pathname === '/users/check-username') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ available: false, message: 'Tên đăng nhập đã được sử dụng.' }) });
+                    if (url.pathname === '/users/sales-unit-options') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ results: [{ id: 991, text: 'TEST - Đơn vị thử nghiệm' }], pagination: { more: false } }) });
                     if (url.pathname.startsWith('/__review/')) {
                         const fixture = url.pathname.split('/').pop();
                         if (!pages.includes(fixture)) return route.fulfill({ status: 404 });
@@ -51,6 +53,34 @@ const pages = fs.readdirSync(snapshots).filter(name => name.endsWith('.html')).m
                 });
                 try {
                     await page.goto('http://cncl-ui.test/__review/' + name, { waitUntil: 'networkidle' });
+                    if (name.startsWith('user-editor-')) {
+                        assert(await page.locator('.user-role-band').isVisible());
+                        assert(await page.locator('input[name="smartca_user_id"]').isDisabled() === false || name.endsWith('create'));
+                        await page.locator('input[name="username"]').fill('occupied');
+                        await page.waitForFunction(() => document.querySelector('.user-username-feedback').textContent.length > 0);
+                        await page.evaluate(() => window.jQuery('select[name="role"]').val('DonViBanHang').trigger('change'));
+                        assert(await page.locator('input[name="email"]').evaluate(el => el.required));
+                        assert(await page.locator('#user_sales_unit_id').isDisabled());
+                        await page.evaluate(() => {
+                            const center = document.querySelector('select[name="distribution_center_id"]');
+                            window.jQuery(center).val(center.options[1].value).trigger('change');
+                        });
+                        assert(await page.locator('#user_sales_unit_id').isEnabled());
+                        await page.locator('#user_sales_unit_id + .select2 .select2-selection').click();
+                        await page.getByRole('option', { name: 'TEST - Đơn vị thử nghiệm', exact: true }).click();
+                        assert.equal(await page.locator('#user_sales_unit_id').inputValue(), '991');
+                        await page.evaluate(() => window.jQuery('select[name="distribution_center_id"]').val('').trigger('change'));
+                        assert.equal(await page.locator('#user_sales_unit_id').inputValue(), '');
+                        await page.evaluate(() => window.jQuery('select[name="role"]').val('DVKH').trigger('change'));
+                        const password = page.locator('input[name="password"]').first();
+                        if (await password.count()) {
+                            await page.locator('.user-password-toggle').first().click();
+                            assert.equal(await password.getAttribute('type'), 'text');
+                            await page.locator('.user-password-toggle').first().click();
+                            assert.equal(await password.getAttribute('type'), 'password');
+                        }
+                        await page.evaluate(() => window.scrollTo(0, 0));
+                    }
                     if (await page.locator('#monthlyChart').count()) {
                         await page.waitForFunction(() => window.Chart && Chart.getChart(document.getElementById('monthlyChart')));
                         assert(await page.locator('#monthlyChart').evaluate(canvas => {

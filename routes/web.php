@@ -532,6 +532,11 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('permission:user.view|log.view|certificate.print')
         ->name('users.options');
 
+    Route::get('users/sales-unit-options', [UserController::class, 'salesUnitOptions'])
+        ->middleware('permission:user.create|user.update')->name('users.sales-unit-options');
+    Route::get('users/check-username', [UserController::class, 'checkUsername'])
+        ->middleware('permission:user.create|user.update')->name('users.check-username');
+
     Route::resource('users', UserController::class)
         ->only(['index'])
         ->middleware('permission:user.view');

@@ -1,3 +1,13 @@
+## 2026-11-13 - Tối ưu tạo và sửa tài khoản
+
+Chọn vai trò ở đầu biểu mẫu; chỉ hiển thị liên kết Trung tâm/đơn vị bán hàng phù hợp. Đơn vị bán hàng tìm qua AJAX, lọc theo Trung tâm, phân trang 20 mục và chặn phản hồi cũ khi đổi Trung tâm. Bổ sung kiểm tra tên đăng nhập, hiện/ẩn mật khẩu, nút Lưu và tạo tiếp, thông báo lỗi tổng hợp và nhãn tiếng Việt. Phạm vi báo cáo công việc thu gọn riêng; chỉ người có quyền đặt lại mật khẩu mới thấy khu vực đặt lại.
+
+Server bắt buộc email khi tạo mới hoặc chuyển từ nội bộ sang vai trò bên ngoài; vẫn cho sửa tài khoản bên ngoài cũ chưa có email. Chặn liên kết đơn vị lệch Trung tâm/đơn vị mới đã đình chỉ. Giữ liên kết cũ đã đình chỉ khi không thay đổi, giữ cấu hình ẩn và vai trò bổ sung khi chỉ sửa thông tin. Tạo/sửa tài khoản và lịch sử nằm trong transaction. Không sửa schema, không chạy migration/seeder hay ghi dữ liệu MySQL.
+
+Kiểm thử liên quan đạt 76 tests / 1145 assertions bằng SQLite :memory:. Kiểm tra trình duyệt đạt 4 tổ hợp tạo/sửa trên desktop/mobile, có thử đổi vai trò/Trung tâm, chọn đơn vị AJAX, kiểm tra tên trùng và hiện/ẩn mật khẩu. Không gửi biểu mẫu thật vào MySQL.
+
+File sửa/thêm: `app/Http/Controllers/UserController.php`, `routes/web.php`, `resources/views/users/_form.blade.php`, `resources/views/users/create.blade.php`, `resources/views/users/edit.blade.php`, `public/css/user-editor.css`, `public/js/user-editor.js`, `tests/Feature/UserEditorTest.php`, `tests/Feature/SalesUnitWorkflowTest.php`, `scripts/check-workflow-ui.cjs`, `docs/QUAN_LY_TAO_SUA_TAI_KHOAN.md`, `CHANGELOG_CNCL.md`.
+
 ## 2026-11-13 - Bắt buộc bổ sung email tài khoản trước khi gửi yêu cầu
 
 Tài khoản Trung tâm / Đơn vị bán hàng thiếu email (null, rỗng hoặc chỉ khoảng trắng) không được gửi yêu cầu: Trung tâm gửi DVKH, đơn vị gửi Trung tâm. Kiểm tra email của tài khoản đang thao tác, không dùng email khách hàng/công trình hoặc email nhập trong payload để thay thế. Chặn ở server trước khi tạo/sửa/gửi và ở service chuyển bước; lỗi validation account_email hỗ trợ cả form và JSON. Không yêu cầu xác minh email, không đổi quy trình nội bộ DVKH/PTN/Admin.
